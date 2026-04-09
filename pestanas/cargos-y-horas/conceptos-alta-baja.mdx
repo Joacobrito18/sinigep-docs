@@ -1,0 +1,108 @@
+---
+title: "Conceptos de alta y baja"
+description: "Los motivos que el sistema pide al dar de alta o baja un cargo con aporte"
+---
+
+Cuando una escuela agrega o da de baja un cargo con aporte, el
+sistema le pide elegir un **concepto de cambio al aporte**. Este
+concepto es obligatorio: sin él, el backend devuelve el error
+`INVALID_CONTRIBUTION_PAYLOAD`
+(*Payload de contribución inválido*).
+
+Esta página lista **literal** los conceptos que hoy muestra la
+plataforma, con el label exacto que ve el usuario.
+
+<Note>
+Las opciones del dropdown **varían** según el estado del cargo
+(`active`, `new`, `cancelled`) y según sea un cargo regular o una
+autoridad. El listado completo de esta página es la unión de todos
+los conceptos activos; puede que un colegio no vea todas las opciones
+en su caso particular.
+
+*Tablas de mapeo: `contribution_change_reasons.ts:38-109`.*
+</Note>
+
+## Conceptos de ALTA
+
+El sistema muestra estas opciones cuando el colegio agrega un cargo
+nuevo (modal **"Agregar cargo"**, dropdown **"Cambios al aporte"**).
+
+| Label en la plataforma | Para qué se usa |
+|---|---|
+| **Alta por apertura** | Se abre un cargo nuevo. |
+| **Alta por Art. 18 Dec. 2542** | Alta normada por el artículo 18. |
+| **Alta por Art. 21 Dec. 2542 (Cant. cursos)** | Alta por cantidad de cursos. **Requiere reasignar** el aporte desde otro cargo. |
+| **Alta por desdoblamiento** | División de un curso existente. |
+| **Alta por nro. alumnos** | Alta justificada por cantidad de alumnos. |
+| **Alta por transformación** | Llega desde una transformación pedagógica. **Requiere reasignar** el aporte desde el cargo origen. |
+| **Excepción por Integración** | Excepción por integración. No genera aporte nuevo. |
+| **Excepción por Zona Geográfica** | Excepción por zona. No genera aporte nuevo. |
+| **Otros Motivos Decreto 2542/Planes** | Cajón para otros motivos del decreto. |
+| **Alta con EMA** | Alta con EMA asociado. |
+| **Sin cambios** | El cargo no cambió respecto al período anterior. |
+
+### Reasignación obligatoria
+
+Dos conceptos requieren indicar **de qué cargo se mueve el aporte**:
+
+- **Alta por transformación**
+- **Alta por Art. 21 Dec. 2542 (Cant. cursos)**
+
+Al elegir cualquiera de los dos, aparece un segundo dropdown con el
+label **"Reasigna aporte de *"** y el placeholder **"Seleccionar"**.
+
+*Evidencia: `create-position-modal.tsx:303-338`, `update_position.ts:784-803`.*
+
+## Conceptos de BAJA
+
+Cuando el colegio quiere dar de baja un cargo que tiene aporte activo,
+el sistema abre el modal **"Motivo de baja del aporte"**, con el
+texto literal:
+
+> **Seleccioná el motivo por el cual se da de baja el aporte de este cargo.**
+
+El dropdown tiene el placeholder **"Seleccionar motivo"** y muestra
+solo **4 opciones**:
+
+| Label en la plataforma |
+|---|
+| **Baja del aporte** |
+| **Baja por Art. 21 Dec. 2542 (Cant. cursos)** |
+| **Baja por nro. de alumnos** |
+| **Baja por transformación** |
+
+*Evidencia: `cancel-contribution-modal.tsx:6-11, 42-76`.*
+
+### Otros conceptos de baja en el sistema
+
+En el código existen otros conceptos de baja que no aparecen en el
+dropdown del modal (los usa el sistema en flujos automáticos o en
+otros contextos):
+
+- **Baja por inactividad** (`inactive_or_cancelled_drop`)
+- **Transformación a Jornada Completa** (`prov_to_definitive_transformation`)
+- **Sin cambios** (`no_change`)
+
+## Conceptos "humanos" que **no** están en la UI
+
+En el código existe un grupo de conceptos que **no se exponen** en la
+plataforma: renuncia, jubilación, licencia, despido, muerte, fin de
+suplencia. Técnicamente están como valores deprecados.
+
+**Impacto para soporte:** un colegio que dice *"quiero dar de baja
+por renuncia"* **no va a encontrar** esa opción en el dropdown. En la
+práctica tiene que elegir **Baja del aporte** (el concepto genérico).
+
+{/* TODO · Preguntarle a Santi si esto es intencional o un gap. */}
+
+## BECI / preceptor subvencionado
+
+Estos términos **no aparecen en el código** del sistema actual. Los
+colegios los usan, pero no tienen un mapeo técnico identificado.
+
+{/* TODO · Confirmar con Santi/Juani cómo se registran hoy. */}
+
+---
+
+*Última validación: 2026-04-09 · Validado contra código ·
+Fuente interna: `exploracion/hallazgos/code-ch1-conceptos-cargos.md`*

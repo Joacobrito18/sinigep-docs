@@ -1,0 +1,88 @@
+---
+title: "Glosario"
+description: "Términos que aparecen en SINIGEP y su significado práctico"
+---
+
+Este glosario arranca con los términos que ya están **validados contra
+el código** o confirmados en charlas con el equipo de producto. Irá
+creciendo a medida que mapeemos más pestañas.
+
+## Términos del trámite
+
+**Declaración Jurada de Cursos y Docentes (DJ)**
+Trámite anual que declara la estructura real de la escuela ante la
+DGEP. Es el objeto de esta documentación.
+
+**Clave de rama**
+Identificador del nivel de la escuela (Inicial, Primario, Medio, etc.).
+Una misma escuela puede tener más de una clave de rama.
+
+**Autoridad**
+Rol directivo con permisos especiales dentro de la plataforma:
+director, vicedirector, secretario, rector, representante legal. Son
+quienes pueden firmar y presentar la DJ.
+
+**Firmar**
+Acción por la cual una autoridad valida la DJ digitalmente. Requiere
+MIBA. **Es reversible**: si cambian datos de la etapa, el sistema
+puede "desfirmar" automáticamente.
+
+**Presentar**
+Acción posterior a firmar. Envía la DJ al ministerio. **Una vez
+presentada, el colegio no puede retractarla** por sus propios medios.
+
+Ver [Firmar y presentar](/tramite/firmar-y-presentar) para el detalle.
+
+## Términos de planes y cursos
+
+**Plan de estudios**
+"Caja" que contiene las asignaturas año por año, cada una con sus
+horas cátedra. Cada curso pertenece a un único plan.
+
+**Resolución**
+Número oficial del ministerio que valida un plan.
+
+**Estado del plan**
+- **A VALIDAR** (`proposed`) — el plan existe pero el ministerio aún
+  no lo aprobó formalmente.
+- **VALIDADO** (`validated`) — aprobado. Queda inmutable: no se puede
+  editar ni eliminar.
+
+El estado "A VALIDAR" **no impide cargar cursos, alumnos ni presentar
+la DJ**. Ver [A validar vs validado](/pestanas/plan-de-estudios/a-validar-vs-validado).
+
+**Transformación pedagógica**
+Flujo para reemplazar un curso por otro cuando cambia el plan o la
+jornada. No es "editar": es alta de un curso nuevo + baja del viejo,
+pareadas mediante un toggle. Ver [Transformar un curso](/pestanas/cursos/transformar-un-curso).
+
+**Turno / Jornada**
+Atributo del curso: **Jornada Simple**, **Jornada Completa**,
+**Jornada Extendida**. Cambiar la jornada = transformación pedagógica.
+
+## Términos de cargos y aportes
+
+**Cargo**
+Rol docente o no docente asignado a una persona en la escuela. Puede
+tener o no tener aporte del estado.
+
+**Aporte**
+Subvención del gobierno asignada a un cargo. La DJ determina qué
+cargos tienen o pierden aporte para el período siguiente.
+
+**Concepto de cambio al aporte**
+Motivo obligatorio que el sistema pide al dar de alta o baja un cargo
+con aporte (ej.: "Alta por apertura", "Baja del aporte", "Alta por
+transformación"). Ver la lista literal en
+[Conceptos de alta y baja](/pestanas/cargos-y-horas/conceptos-alta-baja).
+
+## Términos de pestañas específicas
+
+**Grupo**
+Agrupamiento de alumnos que **no** respeta la estructura del curso:
+educación física dividida por género, idiomas por nivel, etc. Aparece
+solo en niveles donde la normativa lo requiere.
+
+---
+
+*Última validación: 2026-04-09 · Seed inicial, se irá ampliando*

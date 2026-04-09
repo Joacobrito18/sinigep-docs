@@ -1,0 +1,114 @@
+---
+title: "Transformar un curso"
+description: "Cómo reemplazar un curso cuando cambia de plan o de jornada"
+---
+
+"Transformar" un curso es el flujo que usa SINIGEP cuando un curso
+cambia de **plan de estudios** o de **jornada** (turno). No existe un
+botón "Transformar": el flujo real es **alta de un curso nuevo + baja
+del viejo**, pareados con un toggle del formulario de alta.
+
+## Cuándo usarlo
+
+- El curso cambia de **plan** (p. ej. migra a una nueva estructura
+  curricular).
+- El curso cambia de **jornada**: Simple → Completa, Simple →
+  Extendida, etc.
+
+Para cualquier otro caso (editar nombre, división, horarios) no se
+usa transformación.
+
+## El flujo paso a paso
+
+Entrypoint: pestaña **Cursos** → botón **"Agregar curso"**.
+
+1. Abrí el modal **Agregar curso**.
+2. Seleccioná el **plan** del curso nuevo.
+3. Activá el toggle **"Transformación pedagógica"**.
+   El tooltip dice, literal:
+   > *"Indica que este curso reemplaza a otro que será dado de baja.
+   > Para habilitarlo, primero debe seleccionar un plan."*
+4. Seleccioná el **curso de origen** en el autocomplete que aparece.
+   Solo se listan cursos en estado **Inactivo** o **Cancelado** del
+   mismo período.
+5. Completá los campos restantes: **turno** (jornada), **año/grado**,
+   **división**.
+6. Confirmá.
+
+El curso nuevo queda vinculado al viejo mediante el campo interno
+`pedagogicalTransformedFromId`. En el dropdown **Cambios al aporte**
+conviene elegir **Alta por transformación**, que además pide
+reasignar el aporte desde el cargo correspondiente (ver
+[Conceptos de alta y baja](/pestanas/cargos-y-horas/conceptos-alta-baja)).
+
+*Evidencia: `create-course-modal.tsx:279-283`,
+`update_course.ts:30-33`.*
+
+## Cambio de jornada
+
+**No hay un flujo especial** para cambiar jornada. Se resuelve con el
+mismo flujo: crear un curso nuevo con otro **turno** (Jornada Simple
+/ Completa / Extendida) y usar la transformación pedagógica para
+vincularlo con el viejo.
+
+La jornada es un atributo del turno (`turnId`), no del curso. Cambiar
+la jornada implica un curso nuevo con un `turnId` distinto.
+
+*Evidencia: `course.prisma:22`.*
+
+## Restricciones del sistema
+
+El backend valida lo siguiente antes de permitir la transformación
+(`update_course.ts:74-202`):
+
+- El **curso origen** debe estar en estado **Inactivo** o **Cancelado**.
+- El **curso nuevo** debe estar en estado **Activo** y ser un curso
+  recién creado (`isNew = true`).
+- El curso nuevo debe estar en un **plan distinto** al del curso
+  origen (no se puede "transformar" a sí mismo dentro del mismo plan).
+- Un curso origen **solo puede usarse en una transformación**. Si ya
+  está vinculado, queda bloqueado.
+
+Cuando un curso queda bloqueado por una transformación, los campos
+del modal de edición se deshabilitan y aparece este alert literal:
+
+> **"Este curso está bloqueado por una transformación pedagógica o
+> económica."**
+
+*Evidencia: `find_courses.ts:319-321`, `update-course-modal.tsx:239-244, 263`.*
+
+## Qué pasa con los datos del curso viejo
+
+Esto es lo más confuso del flujo: **no se migra nada automáticamente**.
+
+| Dato | Qué pasa |
+|---|---|
+| **Alumnos** | No se migran. Quedan en el curso viejo. Hay que reasignarlos al nuevo. |
+| **Docentes (maestra de grado, asignaturas)** | No se migran. Quedan como histórico. |
+| **Asignaturas** | Permanecen vinculadas al curso original. |
+| **Horarios** | Se conservan pero quedan implícitamente desactivados por el cambio de estado del curso. |
+
+<Warning>
+Si un curso queda **Inactivo** con alumnos asignados, el sistema
+muestra el warning `inactive_course_with_students`. Es una situación
+a evitar: antes de dar de baja el curso, reasigná los alumnos al
+curso nuevo.
+</Warning>
+
+## Dar de baja el curso viejo
+
+Una vez creado el curso nuevo con transformación, el curso viejo hay
+que dejarlo en estado **Inactivo** o **Cancelado** desde el modal de
+edición del curso, y elegir el concepto de baja correspondiente.
+
+Los conceptos de baja disponibles cambian según el estado elegido:
+
+- **Inactivo**: *Baja por inactividad*, *Baja del aporte* (solo si
+  tenía aporte).
+- **Cancelado**: *Baja por transformación*, *Baja por nro. de
+  alumnos*, *Baja del aporte*.
+
+---
+
+*Última validación: 2026-04-09 · Validado contra código ·
+Fuente interna: `exploracion/hallazgos/code-c1-transformacion-cursos.md`*

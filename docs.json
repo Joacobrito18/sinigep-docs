@@ -1,0 +1,53 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "maple",
+  "name": "SINIGEP · Documentación",
+  "description": "Base de conocimiento para la Declaración Jurada de Cursos y Docentes",
+  "colors": {
+    "primary": "#0C1C3D",
+    "light": "#0C1C3D",
+    "dark": "#0C1C3D"
+  },
+  "favicon": "/favicon.svg",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Introducción",
+        "pages": ["introduccion"]
+      },
+      {
+        "group": "Empezar",
+        "pages": [
+          "empezar/que-es-la-dj",
+          "empezar/glosario"
+        ]
+      },
+      {
+        "group": "Ciclo del trámite",
+        "pages": [
+          "tramite/estados-de-la-dj",
+          "tramite/firmar-y-presentar"
+        ]
+      },
+      {
+        "group": "Pestañas de la DJ",
+        "pages": [
+          "pestanas/cargos-y-horas/conceptos-alta-baja",
+          "pestanas/cursos/transformar-un-curso",
+          "pestanas/plan-de-estudios/a-validar-vs-validado"
+        ]
+      },
+      {
+        "group": "Errores de datos",
+        "pages": ["datos/derivar-a-plataforma"]
+      },
+      {
+        "group": "Tiquetera interna",
+        "pages": ["tiquetera/criterios-de-rechazo"]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {}
+  }
+}

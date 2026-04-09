@@ -1,0 +1,89 @@
+---
+title: "Estados de la DJ"
+description: "Los 8 estados posibles del trámite y qué significan para el colegio"
+---
+
+La DJ pasa por una serie de estados internos. Entenderlos ayuda a
+responder consultas del tipo *"¿por qué no me deja hacer X?"* o
+*"¿qué significa que diga Presentada?"*.
+
+## Los 8 estados
+
+| Estado | Qué significa para el colegio | ¿Puede editar? |
+|---|---|---|
+| **Iniciada** (`started`) | La DJ existe pero todavía no se cargó nada. | Sí |
+| **Completada** (`filled`) | Se cargaron datos, aún no está firmada. | Sí |
+| **Firmada** (`signed`) | Una autoridad firmó. Todavía **no** llegó al ministerio. | No (debe desfirmar primero) |
+| **Presentada** (`submitted`) | Enviada al ministerio. El colegio ya no puede tocarla. | No |
+| **Aprobada** (`approved`) | El ministerio la aprobó. | No |
+| **Rechazada** (`rejected`) | El ministerio la rechazó. | No (ver con soporte) |
+| **Validada** (`validated`) | Estado post-aprobación. | No |
+| **Devuelta** (`returned`) | El ministerio la devolvió con observaciones. | Ver con soporte |
+
+<Note>
+Solo las DJ en estado **Iniciada** o **Completada** son editables
+directamente por el colegio. Una DJ **Firmada** puede volver a ser
+editable si se "desfirma" — ver más abajo.
+</Note>
+
+*Definición en código: `domain/entities/procedure.ts:9-48`.*
+
+## Cómo avanza el trámite
+
+El camino normal es:
+
+```
+Iniciada → Completada → Firmada → Presentada
+                           ↑
+                     (desfirmar)
+```
+
+1. La escuela **crea** la DJ (`started`).
+2. Carga las pestañas (`filled`).
+3. Una autoridad **firma** (`signed`).
+4. Una autoridad **presenta** (`submitted`).
+5. El ministerio aprueba, rechaza o devuelve.
+
+### Cuándo se puede desfirmar
+
+Si después de firmar cambian datos de la etapa que invalidan la firma
+(por ejemplo, cambios institucionales), el sistema dispara una
+"desfirma automática" (`auto_unsign`): el trámite vuelve de **Firmada**
+a **Completada** y el registro de firma se limpia. La autoridad tiene
+que volver a firmar.
+
+*Evidencia en código: `auto_unsign.ts:70-81`.*
+
+## Errores que ven los colegios al crear una DJ
+
+El sistema impide crear una DJ nueva cuando ya hay una en curso para
+la misma etapa. Los mensajes literales que muestra el frontend son:
+
+> **Ya tenés trámite(s) de DJ de Cursos y Docentes Iniciado(s)**
+
+Aparece cuando el colegio intenta crear una DJ y ya hay una en estado
+**Iniciada**, **Completada** o **Firmada** para la misma etapa.
+
+> **Ya tenés una DJ de Cursos y Docentes Presentada**
+
+Aparece cuando el colegio ya presentó una DJ en el período académico
+actual. Solo se permite una por período.
+
+*Origen en código: `procedure-error.tsx:30, 40` y `create/handler.ts:53-65`.*
+
+## Errores al firmar y presentar
+
+Además de los anteriores, al **presentar** el sistema valida que la DJ
+ya esté firmada y que tenga todas las firmas requeridas:
+
+- `Procedure must be signed before submission` (`submit/handler.ts:139`)
+- `Procedure is missing required signatures for submission` (`submit/handler.ts:268`)
+
+Si alguno de estos mensajes llega a soporte, lo primero a chequear es
+que la firma esté vigente (puede haberse disparado la desfirma
+automática).
+
+---
+
+*Última validación: 2026-04-09 · Validado contra código ·
+Fuente interna: `exploracion/hallazgos/code-p1-ciclo-vida-dj.md`*

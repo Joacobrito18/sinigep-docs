@@ -1,0 +1,48 @@
+---
+title: "Introducción"
+description: "Base de conocimiento sobre SINIGEP para el equipo de soporte"
+---
+
+## Para qué sirve esta doc
+
+Esta es la base de conocimiento sobre **SINIGEP** en producción. Nace para
+que el equipo de soporte interno pueda autoservirse sin interrumpir al
+equipo de producto cada vez que llega una consulta repetida.
+
+**Audiencia principal (hoy):** soporte interno.
+**Audiencia a mediano plazo:** colegios.
+
+## Alcance del MVP
+
+- **Un solo trámite:** la **Declaración Jurada de Cursos y Docentes (DJ)**.
+- **Foco absoluto:** lo que ve el usuario desde la plataforma — pantallas,
+  formularios, estados, mensajes de error reales.
+
+No documentamos arquitectura interna, infra, ni trámites distintos a la DJ.
+
+## Cómo está organizada
+
+- **Empezar** — qué es la DJ y glosario de términos.
+- **Ciclo del trámite** — estados, firmar, presentar.
+- **Pestañas de la DJ** — cómo funciona cada sección del trámite.
+- **Errores de datos** — a dónde derivar cuando el problema no es del trámite
+  sino de los datos cargados en el sistema.
+
+## Cómo leer esta doc
+
+Cada página tiene, al pie, la fecha de última validación y si su contenido
+está **validado contra el código** o aún **a validar con el equipo**.
+
+Si una afirmación está marcada como `[POR VALIDAR]`, tratala como
+referencia provisoria, no como verdad absoluta.
+
+## ¿Llegaste acá buscando cómo corregir un dato erróneo?
+
+Si tu problema es que un docente no aparece, aparece de más, un alumno
+tiene el DNI mal cargado o falta una materia en el plan, eso **no se
+resuelve desde la DJ**. Andá directo a
+[Errores de datos · Derivar a plataforma](/datos/derivar-a-plataforma).
+
+---
+
+*Última validación: 2026-04-09 · Versión inicial*

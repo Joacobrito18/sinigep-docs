@@ -1,0 +1,78 @@
+---
+title: "Plan A VALIDAR vs VALIDADO"
+description: "Qué se puede hacer con cada estado del plan, y qué no"
+---
+
+Los planes de estudio en SINIGEP tienen dos estados:
+
+- **A VALIDAR** (`proposed`) — estado inicial.
+- **VALIDADO** (`validated`) — aprobado por el ministerio.
+
+## El mito: "si mi plan está A VALIDAR, no puedo avanzar"
+
+**Falso.** El código no bloquea ninguna operación del trámite
+basándose en el estado del plan.
+
+### Lo que SÍ se puede hacer con un plan A VALIDAR
+
+- ✅ Crear cursos en ese plan.
+- ✅ Asignar alumnos a esos cursos.
+- ✅ Cargar horarios.
+- ✅ **Firmar** la DJ.
+- ✅ **Presentar** la DJ.
+
+*Evidencia: `courses/create.ts`, `assign_students_to_courses.ts`,
+`procedures/submit.ts` — ninguno consulta el estado del plan.*
+
+### Lo que cambia cuando el plan pasa a VALIDADO
+
+- ❌ **No se puede editar** el plan (materias, horas cátedra).
+- ❌ **No se puede eliminar** el plan.
+
+*Evidencia: `verify_plan_is_modifiable.ts:15-16`, `plans/delete.ts:58`.*
+
+En el frontend, los botones de edición del plan se deshabilitan al
+detectar que está `Validated`:
+
+```ts
+// features/school/plans/detail/components/plan-detail.tsx:48
+const isReadOnly = getPlan.data?.status === PlanStatus.Validated
+```
+
+## Cuándo pasa de A VALIDAR a VALIDADO
+
+Es **automático**: ocurre después de **presentar la DJ**, en el
+paso 3 del workflow interno. El sistema busca todos los planes
+declarados en estado `proposed` y los promueve a `validated`,
+registrando el timestamp en `validatedAt`.
+
+*Evidencia: `procedures_types/course_teacher_declaration.ts:3138-3165`.*
+
+Es decir: el flujo normal es **cargar la DJ con el plan en A VALIDAR
+→ presentarla → el plan pasa a VALIDADO**. Esperar a que el plan
+esté VALIDADO antes de cargar la DJ es un loop imposible.
+
+## Si necesito cambiar un plan que ya está VALIDADO
+
+Una vez validado, el plan queda inmutable. Para hacer cambios tenés
+que usar el flujo de **transformación pedagógica**: crear un plan
+nuevo y transformar los cursos existentes hacia él. Ver
+[Transformar un curso](/pestanas/cursos/transformar-un-curso).
+
+## "Tengo un plan A VALIDAR y aun así no me deja cargar nada"
+
+{/* TODO · Investigar individualmente. Ticket reportado: [00435815/26]. */}
+
+Si el colegio reporta que literalmente no puede cargar cursos ni
+alumnos aunque el plan esté A VALIDAR, **la causa no es el estado
+del plan**. Hay que investigar caso por caso: puede ser un tema de
+permisos del usuario, un bug de UI, o un dato mal cargado que
+bloquea indirectamente la operación.
+
+No cerrar el ticket con "pasá el plan a validado": eso no lo
+arregla.
+
+---
+
+*Última validación: 2026-04-09 · Validado contra código ·
+Fuente interna: `exploracion/hallazgos/code-pl1-plan-validado.md`*

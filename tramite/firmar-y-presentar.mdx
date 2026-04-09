@@ -1,0 +1,108 @@
+---
+title: "Firmar y presentar"
+description: "Dos acciones distintas, con implicancias legales distintas"
+---
+
+{/*
+TODO · Esta página está pendiente de validación por Santi antes de publicar.
+El apartado "Qué entra al PDF" contradice el workaround informal de
+"ignorar docentes de más" que se viene recomendando en soporte.
+Ver exploracion/hallazgos/mensaje-santi-pdf-docentes.md antes de marcarla live.
+*/}
+
+Firmar y presentar **no son lo mismo**. El orden es rígido y cada
+acción tiene consecuencias distintas sobre lo que el ministerio
+recibe.
+
+## Firmar
+
+**Qué hace:** una autoridad valida digitalmente la DJ con MIBA.
+El trámite pasa de **Completada** (`filled`) a **Firmada** (`signed`).
+
+**Quién puede:** usuarios con el permiso
+`course_teacher_declaration:sign`.
+
+**¿Es reversible?** **Sí.** Si cambian datos de la etapa que
+invalidan la firma, el sistema ejecuta una "desfirma automática"
+(`auto_unsign`): el trámite vuelve a **Completada** y hay que volver a
+firmar.
+
+**Validaciones previas:**
+- MIBA disponible (código + redirectUri)
+- Archivo de firma disponible
+- Dato requerido si corresponde
+
+*Evidencia: `sign.ts:130-154`, `auto_unsign.ts:63-90`.*
+
+## Presentar
+
+**Qué hace:** envía la DJ al ministerio. El trámite pasa de
+**Firmada** a **Presentada** (`submitted`).
+
+**Quién puede:** usuarios con el permiso
+`course_teacher_declaration:submit`.
+
+**¿Es reversible?** **No**, al menos no por acción del colegio. Una
+vez presentada, el trámite entra en el flujo ministerial (aprobar,
+rechazar, devolver).
+
+**Validaciones previas:**
+- La DJ **debe** estar en estado **Firmada** (error `NOT_SIGNED`).
+- Debe tener todas las firmas requeridas.
+- Los cursos con EMA y el cronograma de etapa deben estar configurados.
+
+*Evidencia: `submit.ts:36-150`, `submit/handler.ts:259-301`.*
+
+## Orden rígido
+
+```
+Completada → FIRMAR → Firmada → PRESENTAR → Presentada
+```
+
+No se puede presentar sin firmar antes. Si el colegio intenta
+presentar una DJ no firmada, el backend devuelve:
+
+> `Procedure must be signed before submission`
+
+## Qué entra al PDF firmado
+
+<Warning>
+**Esto es crítico y muchas veces se malinterpreta.**
+
+El PDF firmado contiene **todo lo que esté cargado en las pestañas al
+momento de firmar**. No hay filtro por estado, activo/inactivo ni
+"ignorado". Lo único que el sistema elimina del listado de docentes
+son las autoridades (porque se listan aparte).
+</Warning>
+
+Lo que esto implica en la práctica:
+
+- Si un docente figura en la pestaña Cargos/Docentes, **entra al PDF**
+  aunque el colegio lo considere "de más" o lo haya marcado
+  informalmente como ignorado.
+- Si un alumno tiene el DNI mal cargado, **ese DNI entra al PDF** tal
+  cual esté en el sistema.
+- Si hay un curso con datos inconsistentes, **esos datos quedan
+  declarados** ante el ministerio.
+
+**Consecuencia:** el PDF firmado es lo que el colegio está declarando
+formalmente. Todo lo que aparezca ahí se asume verdadero y queda
+registrado.
+
+### Qué hacer si hay datos erróneos
+
+**Antes de firmar**, corregí los datos desde la plataforma correcta.
+Si el problema es que un docente, autoridad, alumno o dato de un plan
+está mal/falta/sobra, no se resuelve desde la DJ: se resuelve en la
+plataforma de corrección de datos.
+
+Ver [Derivar a plataforma de corrección de datos](/datos/derivar-a-plataforma).
+
+*Evidencia del comportamiento del PDF: `get_pdf_data.ts:662-708`,
+`find.ts:13-73`. En particular, la query que trae los docentes no
+filtra por `status`.*
+
+---
+
+*Última validación: 2026-04-09 · **A validar con Santi antes de publicar** ·
+Fuente interna: `exploracion/hallazgos/code-p1-ciclo-vida-dj.md`*

@@ -1,0 +1,243 @@
+---
+title: "Criterios de rechazo"
+description: "Cuándo rechazar un pedido en la tiquetera interna y qué respuesta dejarle al colegio"
+sidebarTitle: "Criterios de rechazo"
+keywords: ["tiquetera", "rechazo", "correccion de datos", "soporte", "agente"]
+---
+
+Esta página documenta los motivos reales por los que hoy se rechazan pedidos en la **tiquetera interna de corrección de datos** (la app donde el equipo de Educabot carga y valida las solicitudes que llegan desde los colegios).
+
+<Info>
+**Audiencia:** equipo interno de Educabot que valida pedidos en la tiquetera — y el futuro agente que va a vivir adentro de la tiquetera para pre-clasificar y responder. No está pensada para los colegios.
+</Info>
+
+## De dónde sale esto
+
+Del análisis de los **38 pedidos rechazados** que hay hoy en la base de la tiquetera (30 con motivo cargado, 8 sin motivo). Los patrones se detectaron agrupando los `rejection_reason` reales por semántica, no por coincidencia de texto.
+
+Fuente cruda: `inputs/tiquetera-interna/2026-04-09/tickets.jsonl` (ver [`scripts/db/README.md`](https://github.com/educabot/sinigep-doc/tree/main/scripts/db) para regenerar).
+
+## Cómo decidir rápido
+
+<Steps>
+  <Step title="¿La solicitud tiene contenido?">
+    Si todos los campos del payload vienen vacíos o con placeholders (`""`, `"asd"`, `"Lorem Ipsum"`, `"Nombre correcto 1"`) → **rechazar por `R1-VACIO` o `R2-PRUEBA`**.
+  </Step>
+  <Step title="¿El problema es corregible desde la plataforma del colegio?">
+    Si el colegio puede resolverlo solo (planes de estudio, reasignación de alumnos, etc.) → **rechazar por `R3-AUTOGESTIONABLE`** y avisarle cuál es el flujo.
+  </Step>
+  <Step title="¿Es realmente un pedido de corrección de datos?">
+    Si el ticket describe un bug de la plataforma, una consulta de proceso, o una duda pedagógica → **rechazar por `R4-CANAL-EQUIVOCADO`** y derivar al canal correspondiente.
+  </Step>
+  <Step title="¿El pedido alcanza para actuar?">
+    Si falta información crítica (DNI, nombre completo, claverrama, descripción del cambio) → **rechazar por `R5-INSUFICIENTE`** pidiendo los datos faltantes.
+  </Step>
+  <Step title="¿Nada de lo anterior aplica?">
+    Procesar el pedido. Si tenés dudas, escalá antes de rechazar — ver [Cuándo NO rechazar](#cuando-no-rechazar-aunque-parezca).
+  </Step>
+</Steps>
+
+## Catálogo de motivos de rechazo
+
+Cada motivo tiene un **código estable** (`R1`...`R6`) para que el agente lo pueda referenciar en lugar de inventar texto libre.
+
+### R1-VACIO — Solicitud sin contenido
+
+**Cuándo aplica:** el payload del `RequestModification` está vacío (`{}`) o todos sus campos son strings vacíos.
+
+**Señales automatizables:**
+- `data == {}` o `data == []`
+- Todos los valores string del `data` son `""`
+- `description` existe pero es `""`
+
+**Respuesta sugerida al colegio:**
+> Tu solicitud llegó vacía, no tenemos datos para procesarla. Volvé a cargarla completando todos los campos del formulario. Si el problema es que el formulario no te deja completar algo, mandanos una captura.
+
+**Casos reales observados (5):** `SOL-0016-US0`, `SOL-0055-AU0`, `SOL-0060-DO0`, `SOL-0147-ES0`, `SOL-0176-MO0`.
+
+---
+
+### R2-PRUEBA — Datos de prueba o testing interno
+
+**Cuándo aplica:** el pedido viene con placeholders típicos de testing (`"Nombre correcto 1"`, `"Apellido 1"`, `"123123"`, `"asd"`, `"Prueba"`, `"Lorem Ipsum"`) o el nombre de la escuela es inexistente.
+
+**Señales automatizables:**
+- Regex sobre campos nombre: `^(Nombre|Apellido|Cargo) (correcto|actual|completo)? ?\d+$`
+- DNIs que son secuencias obvias: `123123`, `12312312`, `20123123122`
+- `schoolName` en lista negra: `"asd"`, `"Nombre"`, `"San Pirimpín"`, `"escuela de prueba"`
+
+**Respuesta sugerida:** _(no se responde al colegio porque es testing del equipo interno)_
+
+**Casos reales observados (9):** `SOL-0002`, `SOL-0003`, `SOL-0004`, `SOL-0005`, `SOL-0010`, `SOL-0142`, `SOL-0149-ES1`, `SOL-0149-CU1`, `SOL-0187-DO1`.
+
+<Tip>
+Los pedidos `R2-PRUEBA` son el motivo de rechazo más común (~24% del total). Si el agente los filtra automáticamente, el equipo humano arranca con menos ruido.
+</Tip>
+
+---
+
+### R3-AUTOGESTIONABLE — El colegio puede resolverlo solo desde la plataforma
+
+**Cuándo aplica:** el colegio pide una corrección para algo que la plataforma ya le permite hacer. Los casos observados se concentran en **planes de estudio** (desde que se habilitó la edición, los pedidos relacionados ya no son válidos) y **reasignación de alumnos entre cursos**.
+
+**Subcasos detectados:**
+
+<AccordionGroup>
+  <Accordion title="Planes de estudio ahora son editables">
+    Desde cierto momento (fecha `[POR VALIDAR]`), los colegios pueden editar asignaturas, horas cátedra y número de resolución de sus planes directamente desde la plataforma. Los pedidos de `Plan sin número de resolución`, `Horas incorrectas en asignatura` y muchos `Planes de estudio / Otro` caen acá.
+
+    **Respuesta sugerida:**
+    > Los planes de estudio ya se pueden editar directamente desde la plataforma. Ingresá al plan, tocá editar y cargá los cambios. Si no te aparece la opción de edición, mandanos una captura del botón que falta y lo miramos.
+
+    **Casos:** `SOL-0006`, `SOL-0008`, `SOL-0018`, `SOL-0051`, `SOL-0053-PL0`.
+  </Accordion>
+
+  <Accordion title="Reasignación de alumnos entre cursos">
+    El colegio pide "mover alumnos de sala de 4 a sala de 5" creyendo que es un cambio de datos. La plataforma ya permite reasignar alumnos al curso correspondiente.
+
+    **Respuesta sugerida:**
+    > Podés reasignar alumnos al curso correspondiente desde la pestaña Estudiantes. Si el curso destino no aparece en el menú, revisá que esté creado y activo en la pestaña Cursos.
+
+    **Casos:** `SOL-0050`.
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+Antes de rechazar por `R3`, **verificá que la funcionalidad efectivamente esté en prod para esa claverrama**. Los rollouts no siempre son parejos. Si dudás, escalá a Santi/Juani en vez de rechazar.
+</Warning>
+
+---
+
+### R4-CANAL-EQUIVOCADO — No es un pedido de corrección de datos
+
+**Cuándo aplica:** el ticket describe algo que no es un dato mal cargado. Los casos reales se dividen en tres subcategorías:
+
+| Subcaso | Señal | Derivar a |
+|---|---|---|
+| **Bug de UI** | "no me aparece el botón X", "no puedo eliminar", "no figura la opción" | Reporte de bug → equipo de producto |
+| **Consulta de proceso** | "¿cómo cargo X?", "¿qué aporte le pongo a...?" | Persona en contacto con la escuela |
+| **Pregunta pedagógica** | "¿las horas de tutoría van todas?" | Persona en contacto con la escuela |
+
+**Respuesta sugerida:**
+> Este canal es solo para correcciones de datos que el colegio no puede hacer por sí mismo. Tu consulta es [un bug de la plataforma / una pregunta de proceso]. Te la derivamos al canal correcto y el equipo va a responderte por ahí.
+
+**Casos reales observados (9):** `SOL-0015`, `SOL-0036`, `SOL-0050`, `SOL-0089`, `SOL-0108`, `SOL-0176-AU0`, `SOL-0176-CU0`, `SOL-0176-DO0`, `SOL-0179-DO0`.
+
+<Note>
+**Patrón recurrente que vale marcar:** "no puedo eliminar un docente que ya no trabaja en la institución" aparece en `SOL-0011`, `SOL-0018`, `SOL-0036`, `SOL-0089`, `SOL-0136`, `SOL-0182`. Hoy se rechaza como `R4` porque no hay botón eliminar en la UI, pero es un bug/gap real que debería documentarse en la sección de bugs conocidos. _Flag para producto, no para la doc de soporte._
+</Note>
+
+---
+
+### R5-INSUFICIENTE — Falta información para actuar
+
+**Cuándo aplica:** el pedido está bien encauzado pero no incluye lo mínimo para ejecutarlo.
+
+**Señales automatizables:**
+- Campos `documentNumber`, `fullName` vacíos o inválidos
+- Descripción de menos de 20 caracteres
+- `description` con palabras genéricas sin datos concretos ("arreglar", "corregir", "hay un error")
+
+**Respuesta sugerida (template):**
+> Necesitamos más datos para poder procesar el pedido. Volvé a cargarlo incluyendo:
+> - DNI de la persona afectada (o ID del curso/plan si aplica)
+> - Nombre y apellido completos
+> - Descripción clara de qué está mal hoy y qué debería decir
+> - Captura de pantalla si ayuda a ubicar el caso
+
+**Casos reales observados (2):** `SOL-0089` ("no aclara datos para corregir"), `SOL-0187-DO2` ("datos faltantes").
+
+---
+
+### R6-DUPLICADO-O-EN-PROCESO — Ya hay un trámite abierto
+
+**Cuándo aplica:** el pedido corresponde a un cambio que ya está en curso en otro sistema (expediente abierto, trámite iniciado previamente).
+
+**Respuesta sugerida:**
+> Este cambio ya está siendo tramitado por otro canal. Hacé seguimiento del trámite original antes de cargar uno nuevo. Si pasaron más de X días sin novedad, reabrí el pedido acá citando el número de trámite original.
+
+**Casos reales observados (1):** `SOL-0074-AU0` ("Deben hacer seguimiento del trámite", baja de prosecretaria con trámite iniciado 6/4/2026).
+
+## Cuándo NO rechazar aunque parezca
+
+Hay 3 patrones donde el primer instinto es rechazar, pero el caso sí es válido:
+
+<CardGroup cols={1}>
+  <Card title="Anexos que heredan autoridades" icon="triangle-exclamation">
+    Si un nivel está marcado como **anexo**, hereda automáticamente las autoridades del nivel principal. El colegio ve "no figuran las autoridades en el anexo" y lo reporta como error de datos, pero el fix es **marcarlo como anexo**, no cargar autoridades a mano.
+
+    **No rechazar como `R3`.** Contactar a la escuela y explicar el flujo. Caso real: `SOL-0017-AU0`.
+  </Card>
+
+  <Card title="Campos editables que deberían estarlo y no lo están" icon="pen">
+    Algunos campos (ej. **folio y libro** de personal docente) deberían ser editables por el colegio pero hoy no lo son. El pedido es legítimo — es un gap real de la plataforma.
+
+    **No rechazar.** Escalar a producto como feature request. Caso real: `SOL-0179-DO0` ("no permite grabar libro y folio del personal").
+  </Card>
+
+  <Card title="Comportamientos deseados que el colegio cree que son bugs" icon="check">
+    Ej: el Representante Legal aparece en la lista de docentes en vez de en autoridades. Es un **comportamiento intencional** del sistema, pero confunde al usuario.
+
+    **Rechazar con explicación, no con `R4` genérico.** Usar `R7-COMPORTAMIENTO-ESPERADO` (código libre, no hay todavía casos masivos) y explicar por qué funciona así. Caso real: `SOL-0085-AU0`.
+  </Card>
+</CardGroup>
+
+## Qué cargar en `rejection_reason`
+
+Para que el agente y el humano puedan coordinar, y para que los análisis futuros sean agrupables, el texto del `rejection_reason` debería empezar con el código del motivo:
+
+```text Template de rejection_reason theme={null}
+[R3-AUTOGESTIONABLE] Los planes de estudio ya se pueden editar desde la plataforma. Informado a Walter Sajama, que tiene esta claverama asignada.
+```
+
+```text Template cuando hay acción de seguimiento theme={null}
+[R4-CANAL-EQUIVOCADO] Es una consulta de proceso, no corrección de datos. Derivado a Cristian para contacto con el colegio.
+```
+
+<Warning>
+Hoy 8 de los 38 rechazados no tienen `rejection_reason` cargado. Eso rompe cualquier análisis futuro y deja al colegio sin feedback. **Regla mínima:** ningún rechazo se cierra sin motivo escrito.
+</Warning>
+
+## Snapshot del estado actual
+
+Datos al **2026-04-09** (extraídos con `scripts/db/export_tickets.py`):
+
+| Métrica | Valor |
+|---|---|
+| Requests totales | 457 |
+| Pendientes | 360 (78%) |
+| Rechazados | 38 (8%) |
+| Resueltos | 25 (5%) |
+| Rechazados con motivo cargado | 30/38 |
+
+**Distribución estimada de motivos entre los rechazados con razón:**
+
+| Código | Cantidad | % del total rechazado |
+|---|---|---|
+| `R2-PRUEBA` | 9 | 24% |
+| `R4-CANAL-EQUIVOCADO` | 9 | 24% |
+| `R1-VACIO` | 5 | 13% |
+| `R3-AUTOGESTIONABLE` | 6 | 16% |
+| `R5-INSUFICIENTE` | 2 | 5% |
+| `R6-DUPLICADO-O-EN-PROCESO` | 1 | 3% |
+| Otros / sin categorizar | 6 | 16% |
+
+<Note>
+El **47% combinado** de `R1+R2+R5` son rechazos por mala calidad del input del colegio. Eso sugiere que el formulario de carga necesita validación más estricta del lado del cliente — flag para producto.
+</Note>
+
+## Para el futuro agente dentro de la tiquetera
+
+Cuando el agente se integre, estos criterios son su fuente de verdad para:
+
+1. **Pre-clasificar** el pedido al momento de crearse (asignar un código `R?` tentativo).
+2. **Autorrechazar** los casos `R1-VACIO` y `R2-PRUEBA` con altísima confianza (threshold sugerido: >95%).
+3. **Sugerir respuestas** al humano que valida, para los casos `R3`, `R4`, `R5`.
+4. **Flaggear** los patrones de la sección [Cuándo NO rechazar](#cuando-no-rechazar-aunque-parezca) como "revisar antes de rechazar".
+5. **Reportar** mensualmente los patrones nuevos que no encajen en `R1-R6`.
+
+Cualquier cambio en el catálogo de motivos debe actualizarse en esta página y reflejarse en el prompt del agente.
+
+---
+
+*Última validación: 2026-04-09 · Fuente: análisis de 38 tickets rechazados en la tiquetera interna · Algunos subcasos marcados [POR VALIDAR] con Santi/Juani*
