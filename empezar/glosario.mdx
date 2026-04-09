@@ -83,6 +83,116 @@ Agrupamiento de alumnos que **no** respeta la estructura del curso:
 educación física dividida por género, idiomas por nivel, etc. Aparece
 solo en niveles donde la normativa lo requiere.
 
+## Términos operativos (los que usan los colegios)
+
+Son los términos con los que un colegio va a hablar por teléfono o
+WhatsApp. No siempre coinciden con los del código: acá los traducimos.
+
+**Clave de rama (formato literal)**
+Identificador de institución + nivel. Formato: `A-XXX[letra]`.
+La letra final es el nivel:
+
+| Letra | Nivel |
+|---|---|
+| `P` | Primario |
+| `J` | Inicial (jardín) |
+| `M` | Secundario / nivel Medio |
+| `D` | Adultos |
+| `E` | Especial |
+
+Ejemplo: `A-360P` = institución 360, nivel Primario.
+
+**Hora cátedra vs. hora reloj**
+Dos unidades de tiempo distintas que conviven en el sistema:
+
+- **Hora reloj** — 60 minutos. Es lo que la escuela carga en los
+  horarios (inicio y fin).
+- **Hora cátedra** — **40 minutos**. Es la unidad con la que el
+  sistema mide la duración de una asignatura, un cargo o un módulo.
+
+El sistema convierte automáticamente: si la escuela carga un horario
+de 60 min reloj, el sistema lo registra como 1,5 horas cátedra.
+`[POR VALIDAR contra código]`
+
+**Módulo extraprogramático**
+Actividad fuera del plan regular (catequesis, taller, etc.).
+**1 módulo = 1 hora cátedra** (= 40 min reloj). Un mismo módulo se
+asocia a varios cursos si el contenido es el mismo. Solo se separan
+si el contenido difiere por curso. Los módulos no generan aporte.
+
+**EMA — Excepción al Mínimo de Alumnos**
+Pedido que una escuela hace cuando un curso tiene menos alumnos que
+el mínimo normado. Se pide al nivel del curso en la DJ.
+`[POR VALIDAR contra código]`
+
+**Situación de revista**
+Si un docente en un cargo es **titular** o **suplente**. Campo
+obligatorio por cargo en la DJ. `[POR VALIDAR contra código]`
+
+**Libro y folio**
+Registro físico que lleva la escuela con la historia de sus cargos.
+Son dos campos obligatorios de cada cargo en la DJ.
+
+<Warning>
+**Quirk conocido:** el formulario tiene los campos **invertidos**
+respecto al modelo mental del usuario. Primero aparece **folio** y
+después **libro**. Fuente: capacitación 7/4/2026. `[POR VALIDAR en webapp]`
+
+Ver [Quirks conocidos](/empezar/quirks-conocidos).
+</Warning>
+
+**Representante Legal (RL) vs. autoridad pedagógica**
+Son dos figuras distintas que los colegios suelen confundir:
+
+| | Representante Legal (RL) | Autoridad pedagógica |
+|---|---|---|
+| **Qué es** | Autoridad legal del colegio | Director, vicedirector, secretario |
+| **Dónde aparece en SINIGEP** | No aparece en la tabla de Equipo de Conducción | Sí, en Equipo de Conducción |
+| **Firma la DJ** | **Sí** — y requiere MIBA nivel 3 | No |
+| **Dónde se gestiona** | Trámite legal aparte | Trámite "Nombramiento de Autoridades" en SINIGEP legacy |
+
+Solo el RL firma la DJ; las autoridades pedagógicas solo se declaran.
+`[POR VALIDAR contra código — permiso course_teacher_declaration:sign]`
+
+**LUE — Legajo Único de Estudiantes**
+Término que los colegios usan para referirse a la **lista histórica
+de alumnos**. En SINIGEP es el "repositorio de estudiantes": muestra
+todos los alumnos alguna vez declarados, vigentes o no. Los que no
+se asignan a un curso no se declaran en la DJ.
+
+**Antigüedad (regla de cálculo)**
+La antigüedad del docente se declara en **años cumplidos**, con
+redondeo hacia abajo:
+
+- 1 año 11 meses → `1`
+- 2 años 5 meses → `2`
+- 8 meses → `0`
+
+La antigüedad viene **migrada del 2025**: el sistema no suma +1 al
+pasar de año, la escuela tiene que actualizarla manualmente a cada
+docente.
+
+**Diseño curricular / planta**
+Son **sinónimos** de "plan de estudios" que los colegios usan
+indistintamente. Si un colegio dice "mi diseño curricular" o "mi
+planta", está hablando del mismo objeto que la pestaña "Planes de
+estudio" del sistema.
+
+**Repositorio vs. trámite (DJ)**
+Distinción operativa clave para entender en qué orden validar:
+
+- **Repositorios** — listas base por nivel (Planes, Cursos, Módulos,
+  Docentes, Estudiantes, Equipo de conducción). Son el cimiento.
+- **Trámite (DJ)** — construye sobre los repositorios: asigna
+  docentes a asignaturas, estudiantes a cursos, horarios, cargos.
+
+Si un docente no está en el repositorio, no puede asignarse en la
+DJ. Si el plan está mal, todos los cursos que cuelgan de él arrastran
+el error. Por eso siempre se valida **repositorios primero**. Ver
+[Orden de validación](/tramite/orden-de-validacion).
+
 ---
 
-*Última validación: 2026-04-09 · Seed inicial, se irá ampliando*
+*Última validación: 2026-04-09 · Sección "Términos operativos" con
+claims marcados `[POR VALIDAR]` — fuente: capacitación Santi 7/4/2026.
+Sección "Términos del trámite / planes / cargos" validada contra código.*

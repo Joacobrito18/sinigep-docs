@@ -1,0 +1,164 @@
+---
+title: "Bugs conocidos"
+description: "Gaps reales de la plataforma que soporte debe conocer — audiencia interna"
+---
+
+<Info>
+**Audiencia: equipo de soporte interno de Educabot.**
+
+Esta página lista **bugs y gaps reales** de SINIGEP, no
+comportamientos intencionales. No está pensada para compartir con
+colegios: muchos de estos bugs tienen workarounds operativos que
+conviene que el colegio no conozca (para evitar que los use mal).
+
+Para comportamientos intencionales contraintuitivos, ver
+[Quirks conocidos](/empezar/quirks-conocidos).
+</Info>
+
+## Cómo se usa esta página
+
+Cada bug tiene:
+- **Qué pasa** — descripción del síntoma que el colegio reporta.
+- **Workaround** — qué hacer ahora, mientras no esté el fix.
+- **Status** — `[flag a producto]`, `[esperando fix]`,
+  `[resuelto en X]` (última opción queda archivada).
+- **Evidencia** — transcripción / ticket / código donde se observa.
+
+Cuando un bug se resuelve en prod, movelo al final de la página como
+"Resueltos" con fecha. No lo borres: sirve como contexto histórico.
+
+---
+
+## [flag a producto] Modal de "Agregar cargo": el selector de docente no es un buscador real
+
+**Qué pasa:** al agregar o editar un cargo en la pestaña Cargos y
+horas, el modal tiene un campo "Docente" que **parece** un buscador
+pero en realidad es un dropdown que muestra solo algunos docentes
+(parece traer un subset limitado, no todos los del repositorio). Una
+escuela con muchos docentes no va a encontrar a la persona que
+quiere asignar.
+
+**Workaround:** cuando la escuela reporta "no encuentro a la persona
+en el selector", **no pedirle que siga intentando**. Pedirle los
+datos del docente (DNI, nombre, apellido, cargo a asignar) y
+cargarlo por backend via la tiquetera de corrección de datos.
+
+**Status:** `[flag a producto]` — Santi lo flagueó durante la
+capacitación del 7/4/2026 como "esto debería ser un buscador y no lo
+es". Hay indicación de que podría fixarse el mismo 7/4 pero no
+confirmado.
+
+**Evidencia:** transcripción de capacitación ~290 (Santi + Fede),
+`[POR VALIDAR en webapp — create-position-modal.tsx]`.
+
+## [flag a producto] Cargos de docentes migrados que ya no pertenecen al colegio no se pueden quitar desde UI
+
+**Qué pasa:** la migración del sistema anterior trajo cargos
+asociados a docentes que ya no trabajan en el colegio (jubilados,
+renunciaron, etc.) o que están asignados al cargo equivocado. El
+usuario no tiene forma de removerlos desde la interfaz.
+
+**Workaround:** recopilar los datos (DNI, nombre del docente, cargo
+que figura mal) y derivar a la tiquetera de corrección de datos. La
+eliminación se hace por base de datos.
+
+**Status:** `[flag a producto]` — es uno de los tipos de pedido más
+frecuentes en la tiquetera (ver
+[Tiquetera → criterios de rechazo](/tiquetera/criterios-de-rechazo),
+secciones `R4` y el patrón recurrente flag).
+
+**Evidencia:** transcripción ~130 (Emma Martínez), pedidos
+`SOL-0011`, `SOL-0018`, `SOL-0036`, `SOL-0089`, `SOL-0136`,
+`SOL-0182`.
+
+## [flag a producto] Libro y folio no son editables por el colegio
+
+**Qué pasa:** algunos colegios reportan que los campos de libro y
+folio en los cargos "no les permiten grabar". Es un gap real: el
+campo tendría que ser editable directamente por la escuela y hoy no
+lo es en todos los contextos.
+
+**Workaround:** si el reclamo es legítimo, derivar a tiquetera con
+el valor correcto. **No rechazar como "autogestionable"** — no lo
+es.
+
+**Status:** `[flag a producto]` — gap real, pedido como feature
+request.
+
+**Evidencia:** pedido `SOL-0179-DO0` en la tiquetera interna, documentado en
+[criterios de rechazo → Cuándo NO rechazar](/tiquetera/criterios-de-rechazo#cu%C3%A1ndo-no-rechazar-aunque-parezca).
+
+## [flag a producto] Datos de docente/alumno no se pueden editar después de crear
+
+**Qué pasa:** una vez que una persona (docente o estudiante) fue
+cargada al sistema con un DNI, sus datos personales (nombre,
+apellido, fecha de nacimiento, género, etc.) **no se pueden editar
+desde la interfaz**. Si el colegio se equivocó al cargar o detectó
+un dato mal migrado, la UI no le da una vía para corregirlo.
+
+**Workaround:** pedirle al colegio **los dos valores**: el dato
+incorrecto que está cargado hoy, y el dato correcto que debería
+estar. Cargar el pedido en la tiquetera con ambos valores; la
+corrección se hace por base.
+
+**Status:** `[flag a producto]` — comportamiento reportado como gap,
+no como feature intencional.
+
+**Evidencia:** transcripción ~138 (Santi), ~216 (importador). Uso
+frecuente en tiquetera.
+
+## [flag a producto] Formulario de tiquetera no tiene fecha de nacimiento ni nacionalidad
+
+**Qué pasa:** el portal de solicitudes de corrección de datos
+(`https://solicitudes-sinigep.up.railway.app/solicitud`) no tiene
+campos para fecha de nacimiento ni nacionalidad, que son datos
+**obligatorios** al crear un docente o estudiante por base. El
+colegio completa el formulario pensando que tiene todo y después
+al backoffice le faltan datos para ejecutar.
+
+**Workaround:** decirle al colegio que use el campo libre "otro" (o
+equivalente) para incluir fecha de nacimiento + nacionalidad en la
+descripción. Mientras no se agreguen los campos, esto es el
+"escape hatch".
+
+**Status:** `[flag a producto]` — Gonza ya tomó nota durante la
+capacitación, probablemente sume los campos pronto.
+
+**Evidencia:** transcripción ~316-324 (intercambio Cristina / Gonza).
+
+## [flag a producto] Plan de estudios: edición de planes validados inconsistente
+
+**Qué pasa:** hay una novedad anunciada el 7/4/2026 de que los
+planes en estado VALIDADO **sí se pueden editar** (asignaturas,
+horas cátedra, salas/grados). Sin embargo, el código citado en la
+doc (`verify_plan_is_modifiable.ts`, `plan-detail.tsx` con
+`isReadOnly = status === Validated`) dice lo contrario. No está
+claro si el cambio ya está desplegado, si está parcial, o si la
+guía describe un estado futuro.
+
+**Workaround:** hasta confirmar, **no asumir** que la escuela puede
+editar un plan validado. Si el colegio reporta que quiere editar un
+plan validado, pedile captura de lo que ve en pantalla. Si hay botón
+de editar → la novedad está en prod, dejalo avanzar. Si no hay →
+sigue como antes, derivar a tiquetera.
+
+**Status:** `[flag a producto]` — hay un agente Explore corriendo
+que va a determinar el estado real.
+
+**Evidencia:** guía práctica §3.1 y §8, transcripción ~14, vs.
+doc actual
+[a-validar-vs-validado](/pestanas/plan-de-estudios/a-validar-vs-validado).
+
+---
+
+## Resueltos
+
+*Todavía no hay bugs movidos acá. Cuando algo se resuelva, moverlo de
+la sección de arriba con fecha `[resuelto en YYYY-MM-DD]` y un
+párrafo de contexto.*
+
+---
+
+*Última validación: 2026-04-09 · Audiencia interna. Todos los claims
+marcados `[POR VALIDAR]` hasta cruzarlos contra código con agentes
+Explore. Fuente: capacitación Santi 7/4/2026 + tiquetera interna.*
