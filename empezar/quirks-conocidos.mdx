@@ -1,0 +1,185 @@
+---
+title: "Quirks conocidos"
+description: "Comportamientos intencionales del sistema que son contraintuitivos y generan tickets repetidos"
+---
+
+Esta página junta reglas **intencionales** de SINIGEP que no son
+obvias la primera vez que alguien toca el sistema. No son bugs: son
+decisiones de diseño que conviene tener a mano porque cada una genera
+tickets repetidos.
+
+Para **bugs reales** (cosas que no deberían pasar y están en backlog
+de producto), ver [Bugs conocidos](/empezar/bugs-conocidos).
+
+<Note>
+Gran parte de esta página viene de la capacitación del 7/4/2026
+(Santi, equipo de producto). Los claims marcados `[POR VALIDAR]`
+todavía no fueron cruzados contra código; el resto ya tiene
+evidencia.
+</Note>
+
+## Cargos: libro y folio están invertidos en el formulario
+
+**Qué pasa:** el modelo mental del usuario es "libro → folio" (primero
+el libro, adentro el folio). El formulario de alta/edición de cargos
+pide los datos **al revés**: primero aparece `folio`, después `libro`.
+
+**Cómo resolverlo:** cuando guíes a una escuela a cargar estos
+campos, aclará el orden antes de que lo vea. Si ya lo cargaron al
+revés, mirar también: el sistema acepta los valores, no valida
+coherencia entre campos, así que el error pasa silencioso.
+
+**Fuente:** capacitación 7/4/2026 (Fran Muñoz, transcripción ~284).
+`[POR VALIDAR en webapp — create-position-modal.tsx]`
+
+## Docentes no se pueden eliminar (estudiantes sí)
+
+**Qué pasa:** el listado de Docentes es **histórico**: muestra todos
+los que estuvieron declarados alguna vez (desde 2025 en adelante). No
+hay botón "eliminar". Aunque un docente ya no trabaje en la escuela,
+va a seguir apareciendo en la lista.
+
+**Cómo resolverlo:** no asignarles **cargo ni horas**. Los docentes
+sin cargo ni horas no aparecen en la DJ. Funcionalmente equivale a
+"ignorarlos" sin borrarlos.
+
+A diferencia de Docentes, los **Estudiantes sí se pueden eliminar**
+desde la pestaña. No hay razón técnica visible para esa asimetría.
+
+**Fuente:** capacitación 7/4/2026. `[POR VALIDAR contra código —
+buscar endpoints delete en teachers/ vs students/]`
+
+## Antigüedad viene migrada desde 2025, no se auto-incrementa
+
+**Qué pasa:** la antigüedad de cada docente migrado se trajo del
+sistema anterior con el valor del ciclo 2025. Al pasar a 2026, el
+sistema **no suma +1 automáticamente**. Cada escuela tiene que ir
+docente por docente actualizando el campo.
+
+**Por qué no es +1 obvio:** depende del mes de ingreso. Un docente
+que entró en enero 2025 con antigüedad 0 ahora tiene antigüedad 1;
+uno que entró en septiembre 2025 con antigüedad 0 todavía no cumplió
+el año. La máquina no puede decidirlo sin conocer la fecha exacta de
+ingreso de cada uno.
+
+**Cómo resolverlo:** decirle a la escuela que tiene que pasar por
+cada docente y verificar/actualizar el campo de antigüedad. Si la
+escuela dice "dejalo como está", igual se declara.
+
+**Fuente:** capacitación 7/4/2026 (Santi, transcripción ~150).
+
+## Warnings no son bloqueantes (excepto superposición de horarios)
+
+**Qué pasa:** durante la carga de la DJ, el sistema muestra alertas
+amarillas ("warnings") cuando detecta algo raro. El colegio los ve y
+asume que no va a poder presentar la DJ. **Todos los warnings son
+ignorables excepto uno.**
+
+| Warning | Bloquea presentación | Motivo |
+|---|---|---|
+| Curso sin docente en una asignatura | No — se puede presentar | Se resuelve cargando el docente cuando se quiera |
+| Docente sin título cargado | No | Se puede cargar después |
+| Curso inactivo con alumnos | No | El supervisor decide |
+| **Superposición de horarios** | **Sí — motivo de rechazo** | Un docente en dos cursos al mismo horario: el supervisor pedagógico lo rechaza casi automáticamente |
+
+**Cómo resolverlo:** solo prestá atención al warning de
+**superposición de horarios**. El resto puede quedar mientras el
+colegio los resuelve con su tiempo. Decile a la escuela: "los
+warnings amarillos no te van a frenar la presentación, excepto si te
+dice que dos materias caen a la misma hora con el mismo docente".
+
+**Fuente:** capacitación 7/4/2026 (Fran Muñoz, transcripción ~254).
+`[POR VALIDAR contra código — buscar validation rules en submit.ts]`
+
+## Maestra de grado también se carga en las materias troncales
+
+**Qué pasa:** en primario y nivel inicial hay una "maestra de grado"
+(o "docente a cargo") que es la titular del curso. Intuitivamente uno
+la carga solo en el campo "Docente a cargo" del curso. Pero el
+sistema requiere que **además** aparezca como docente asignado a cada
+una de las **materias troncales** (Lengua, Matemáticas, Ciencias,
+etc.).
+
+**Por qué:** el "Docente a cargo" es un dato declarativo del curso;
+las asignaciones por asignatura son las que efectivamente se declaran
+como horas dictadas.
+
+**Cómo resolverlo:** al cargar el curso, después de elegir docente a
+cargo, entrá a cada materia troncal y asigná a la misma persona como
+docente de esa materia. En primario/inicial es repetitivo pero
+necesario.
+
+**Fuente:** capacitación 7/4/2026 (Santi, transcripción ~252).
+`[POR VALIDAR contra código — webapp]`
+
+## Los horarios se cargan en hora reloj, no en hora cátedra
+
+**Qué pasa:** el sistema mide duración en **horas cátedra** (40 min),
+pero los horarios se cargan en **hora reloj** (inicio + fin con
+minutos normales). El sistema convierte automáticamente.
+
+**Por qué confunde:** los colegios están acostumbrados a hablar en
+"horas cátedra" cuando piensan en su carga horaria, pero cuando
+abren el formulario y ven "hora de inicio" / "hora de fin", intentan
+poner los 40 min exactos y se marean.
+
+**Cómo resolverlo:** decile a la escuela "cargá inicio y fin como los
+ves en el reloj, el sistema hace la cuenta". Una jornada de 8:00 a
+8:40 = 1 hora cátedra. Una de 8:00 a 9:20 = 2 horas cátedra. Una de
+8:00 a 9:00 = 1,5 horas cátedra.
+
+**Fuente:** capacitación 7/4/2026. `[POR VALIDAR contra código]`
+
+## Autoridades sin horarios = motivo potencial de rechazo
+
+**Qué pasa:** las autoridades (director, vice, secretario) tienen
+horario declarado como cualquier docente. Si quedan sin horario
+cargado en la DJ, la declaración se puede rechazar aunque pase
+todas las demás validaciones.
+
+**Cómo resolverlo:** en la pestaña de Autoridades del trámite, entrá
+a cada autoridad y completá sus días y horarios antes de pasar a
+firma.
+
+**Fuente:** capacitación 7/4/2026 (Santi, transcripción ~252).
+`[POR VALIDAR contra código — reglas de validación en submit]`
+
+## Cargos del año anterior traen aporte heredado
+
+**Qué pasa:** los cargos que ya venían declarados en la DJ del año
+anterior arrastran su **estado de aporte** (sí/no) del ciclo previo.
+Si una escuela crea un cargo nuevo "a mano" pensando que es una
+autoridad que se perdió, ese cargo nace **sin aporte heredado** y
+rompe la lógica.
+
+**Cómo resolverlo:** antes de crear un cargo, verificá si existía en
+la DJ del año anterior. Si existía pero no aparece, **no crear uno
+nuevo**: pedirlo por la tiquetera de corrección de datos, indicando
+que tiene que cargarse con el aporte heredado correspondiente.
+
+**Fuente:** capacitación 7/4/2026 (Santi). `[POR VALIDAR contra
+código — buscar contribution_inheritance en cargos]`
+
+## Validar primero el repositorio, después el trámite
+
+**Qué pasa:** SINIGEP tiene dos planos: los **repositorios** (listas
+base de Planes, Cursos, Módulos, Docentes, Estudiantes, Equipo de
+conducción) y el **trámite (DJ)** construido sobre ellos. Cargar la
+DJ sin haber validado los repositorios primero genera trabajo que
+después hay que tirar.
+
+**Por qué:** si el plan está mal, los cursos que cuelgan de él están
+mal. Si un docente no está en el repositorio, no lo vas a poder
+asignar a una materia en la DJ. El orden manda.
+
+**Cómo resolverlo:** seguí el orden canónico de validación. Ver
+[Orden de validación](/tramite/orden-de-validacion).
+
+**Fuente:** capacitación 7/4/2026. Ver también
+[Qué es la DJ → Repositorios vs. trámite](/empezar/que-es-la-dj).
+
+---
+
+*Última validación: 2026-04-09 · Página nueva — todos los claims
+marcados `[POR VALIDAR]` hasta cruzarlos contra código con agentes
+Explore dirigidos. Fuente: capacitación Santi + equipo 7/4/2026.*
